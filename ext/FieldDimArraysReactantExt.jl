@@ -2,9 +2,19 @@ module FieldDimArraysReactantExt
 
 using Reactant: Reactant, AnyTracedRArray
 using Reactant.TracedRArrayOverrides: AbstractReactantArrayStyle
-using FieldDimArrays: FieldDimArrays, FieldDimArray, FieldDimArrayStyle, _withcomponents
+using FieldDimArrays: FieldDimArrays, FieldDimArray, FieldDimArrayStyle, _withcomponents, _rewrap,
+    fieldview, fromcomponents, ncomponents
 
 FieldDimArrays.componentwise(::AnyTracedRArray) = true
+
+# A traced parent cannot be read one element at a time, so a sum reduces each component's
+# slab, adding components separately.
+Base.sum(a::FieldDimArray{T, N, <:AnyTracedRArray}; dims = :) where {T, N} = _tracedsum(a, dims)
+
+function _tracedsum(a::FieldDimArray{T}, ::Colon) where {T}
+    return fromcomponents(T, ntuple(k -> sum(fieldview(a, k)), Val(ncomponents(T))))
+end
+_tracedsum(a::FieldDimArray{T, N}, dims) where {T, N} = _rewrap(a, sum(parent(a); dims = filter(<=(N), Tuple(dims))))
 
 function Base.BroadcastStyle(::FieldDimArrayStyle{N}, ::AbstractReactantArrayStyle{M}) where {N, M}
     return FieldDimArrayStyle{max(N, M)}()

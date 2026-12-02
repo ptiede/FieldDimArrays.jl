@@ -90,6 +90,17 @@ result_slices(a) = parent(a).sharding.device_to_array_slices
         @test !has_while(hlo_text(sandwich_into!, D, Ar, Xr, Br))
     end
 
+    @testset "sums over a traced parent" begin
+        ah = FieldDimArray{Stokes}(rand(8, 6, 4))
+        ar = Reactant.to_rarray(ah)
+        @test Stokes(map(Float64, @jit(sum(ar)))...) ≈ sum(ah)
+        for dims in (1, (1, 2), 3)
+            @test Array(parent(@jit(sum(ar; dims)))) ≈ parent(sum(ah; dims))
+        end
+        mh = FieldDimArray{SMatrix{2, 2, Float64, 4}}(rand(8, 6, 2, 2))
+        @test map(Float64, @jit(sum(Reactant.to_rarray(mh)))) ≈ sum(mh)
+    end
+
     @testset "subtrees without a FieldDimArray are evaluated once" begin
         x = range(-1.0, 1.0; length = 8)
         a = FieldDimArray{Stokes}(rand(8, 8, 4))
