@@ -28,6 +28,7 @@ end
 shifted_fft(a) = fftshift(fft(a))
 phase_scaled(a, x) = @. a * cospi(x * x')
 ifft_into!(a) = (ifft!(a); a)
+plane_fft(a) = fft(a, 1:2)
 
 hlo_text(f, args...) = repr(Reactant.@code_hlo f(args...))
 has_while(text) = occursin("stablehlo.while", text)
@@ -131,6 +132,15 @@ result_slices(a) = parent(a).sharding.device_to_array_slices
         @test !has_while(text)
         br = Reactant.to_rarray(fft(a))
         @test parent(@jit(ifft_into!(br))) ≈ P
+
+        # Components and untransformed element dims are batched into one FFT.
+        c = FieldDimArray{Stokes}(rand(ComplexF64, 8, 6, 3, 4))
+        cr = Reactant.to_rarray(c)
+        @test Array(parent(@jit(plane_fft(cr)))) ≈ parent(plane_fft(c))
+        text = hlo_text(plane_fft, cr)
+        @test count("stablehlo.fft", text) == 1
+        @test !occursin("stablehlo.transpose", text)
+        @test !has_while(text)
     end
 
     @testset "sharding" begin

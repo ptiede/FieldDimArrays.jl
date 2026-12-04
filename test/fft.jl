@@ -23,6 +23,7 @@ componentwise_fft(f, P, region) = cat((f(selectdim(P, ndims(P), k), region) for 
     @test parent(p * b) ≈ parent(fft(b))
     @test parent(p \ (p * b)) ≈ parent(b)
     @test parent(inv(p) * (p * b)) ≈ parent(b)
+    @test parent(p' * b) ≈ parent(bfft(b))
     @test_throws "region 1:3 is not within the 2 dims of the FieldDimArray" fft(a, 1:3)
 
     s = fftshift(b)
