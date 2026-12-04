@@ -6,6 +6,7 @@ stokes_map(s) = Stokes(s.I * s.Q, s.Q + s.U, s.U * s.V, exp(s.I))
 stokes_all(a) = stokes_map.(a)
 stokes_wrap(P) = stokes_map.(FieldDimArray{Stokes}(P))
 stokes_into!(d, a) = (d .= stokes_map.(a); d)
+stokes_from!(d, x) = (d .= (t -> Stokes(t, 2t, exp(t), t^2)).(x) .* 2; d)
 stokes_scalar(a) = (s -> s.I * s.V).(a)
 stokes_weighted(a, w) = ((s, x) -> Stokes(s.I * x, s.Q, s.U, s.V * x)).(a, w)
 point_all(a) = rotate.(a)
@@ -107,6 +108,17 @@ result_slices(a) = parent(a).sharding.device_to_array_slices
         ar = Reactant.to_rarray(a)
         @test Array(parent(@jit(phase_scaled(ar, x)))) ≈ parent(phase_scaled(a, x))
         @test !occursin("stablehlo.cosine", hlo_text(phase_scaled, ar, x))
+    end
+
+    @testset "field elements from arguments without a FieldDimArray" begin
+        xh = rand(8, 6)
+        xr = Reactant.to_rarray(xh)
+        d = Reactant.to_rarray(FieldDimArray{Stokes}(zeros(8, 6, 4)))
+        ref = parent(stokes_from!(FieldDimArray{Stokes}(zeros(8, 6, 4)), xh))
+        @test Array(parent(@jit stokes_from!(d, xr))) ≈ ref
+        text = hlo_text(stokes_from!, d, xr)
+        @test !has_while(text)
+        @test count("stablehlo.exponential", text) == 1
     end
 
     @testset "FFTs" begin

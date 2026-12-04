@@ -107,9 +107,15 @@ _leaves(x) = (x,)
 _flatleaves(args::Tuple{}) = ()
 _flatleaves(args::Tuple) = (_leaves(first(args))..., _flatleaves(Base.tail(args))...)
 
-# Subtrees without a `FieldDimArray` are the same for every component and are evaluated once.
+# Subtrees without a `FieldDimArray` are the same for every component and are evaluated once,
+# unless they return field elements: those have no storage of their own (a traced array cannot
+# hold them), so they stay in the tree and are evaluated per component.
 _hoist(bc::Broadcast.Broadcasted) = Broadcast.Broadcasted(bc.style, bc.f, map(_hoistarg, bc.args), bc.axes)
-_hoistarg(x::Broadcast.Broadcasted) = _template(x) === nothing ? Broadcast.materialize(x) : _hoist(x)
+function _hoistarg(x::Broadcast.Broadcasted)
+    _template(x) === nothing || return _hoist(x)
+    isfieldelement(Broadcast.combine_eltypes(x.f, x.args)) && return x
+    return Broadcast.materialize(x)
+end
 _hoistarg(x) = x
 
 function _componentwise(bc::Broadcast.Broadcasted)
