@@ -62,7 +62,8 @@ components(x::NamedTuple) = Tuple(x)
 The concrete element type of the same kind as `T` whose components have type `S`. `T` may be
 a `UnionAll`, as in `withcomponenttype(Point, Float64) == Point{Float64}`. For a struct this is
 `W{S}`, where `W` is the type `T` without its parameters, and it throws an `ArgumentError` when
-that type does not have components of type `S`.
+that type does not have components of type `S`. For a tuple or named tuple of `n` components
+it is `NTuple{n, S}`, or the named tuple with the same names and those components.
 """
 function withcomponenttype(::Type{T}, ::Type{S}) where {T, S}
     isconcretetype(T) && componenttype(T) === S && return T
@@ -73,6 +74,8 @@ function withcomponenttype(::Type{T}, ::Type{S}) where {T, S}
         throw(ArgumentError("cannot build an element type like $T with components of type $S: $T2 is not a concrete type with components of type $S; define `FieldDimArrays.withcomponenttype` for it"))
     return T2
 end
+withcomponenttype(::Type{<:NTuple{N, Any}}, ::Type{S}) where {N, S} = NTuple{N, S}
+withcomponenttype(::Type{<:NamedTuple{K, <:NTuple{N, Any}}}, ::Type{S}) where {K, N, S} = NamedTuple{K, NTuple{N, S}}
 
 """
     isfieldelement(::Type{T}) -> Bool

@@ -65,6 +65,8 @@ end
     nt = FieldDimArray{@NamedTuple{a::Float64, b::Float64}}([1.0 3.0; 2.0 4.0])
     @test nt[1] === (a = 1.0, b = 3.0)
     @test nt.b == [3.0, 4.0]
+    @test withcomponenttype(NTuple{2, Float64}, Float32) == NTuple{2, Float32}
+    @test withcomponenttype(@NamedTuple{a::Float64, b::Float64}, Float32) == @NamedTuple{a::Float32, b::Float32}
 end
 
 @testset "indexing" begin

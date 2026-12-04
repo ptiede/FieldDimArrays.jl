@@ -51,6 +51,15 @@ result_slices(a) = parent(a).sharding.device_to_array_slices
         @test Array(parent(r)) == Ph
     end
 
+    @testset "tuple elements" begin
+        Ph = rand(5, 2)
+        for E in (NTuple{2, Float64}, @NamedTuple{a::Float64, b::Float64})
+            r = @jit identity(Reactant.to_rarray(FieldDimArray{E}(Ph)))
+            @test r isa FieldDimArray{E, 1}
+            @test Array(parent(r)) == Ph
+        end
+    end
+
     @testset "broadcasts equal the host" begin
         Ph = rand(8, 6, 4)
         ah = FieldDimArray{Stokes}(Ph)
